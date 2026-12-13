@@ -2,7 +2,7 @@ import { DEFAULT_SENSITIVE_KEYS, createSensitiveKeyMatcher } from "./privacy-key
 
 const REDACTED = "[REDACTED]";
 const BUILTIN_LABELS = [...DEFAULT_SENSITIVE_KEYS, "client_secret", "x_api_key",
-  "accessToken", "refreshToken", "privateKey", "clientSecret"];
+  "accessToken", "refreshToken", "privateKey", "referenceKey", "clientSecret"];
 const ASSIGNMENT = new RegExp(
   `\\b(${BUILTIN_LABELS.join("|")})\\b(["']?\\s*[:=]\\s*)(?:"[^"]*"|'[^']*'|[^\\s&,;]+)`,
   "gi"
@@ -11,7 +11,7 @@ const HEADER = /\b(Authorization|Proxy-Authorization|Cookie|Set-Cookie)\s*:\s*[^
 const PEM = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/gi;
 const PEM_COMPLETE = new RegExp(PEM.source, "i");
 const PEM_START = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i;
-const DEBUGBUNDLE_TOKEN = /\bdbundle_(?:proj|mem|probe|agent|invite|org_invite|org_transfer)_[A-Za-z0-9_-]+\b/g;
+const DEBUGBUNDLE_TOKEN = /\bdbundle_(?:proj|mem|sec|probe|agent|invite|org_invite|org_transfer)_[A-Za-z0-9_-]+\b/g;
 const BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/-]{6,}/gi;
 const URL_TEXT = /\bhttps?:\/\/[^\s<>"']+/gi;
 // Do not treat numeric substrings inside UUIDs, hashes, or identifier slugs as cards.

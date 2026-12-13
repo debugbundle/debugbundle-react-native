@@ -6,6 +6,14 @@ import { sanitizeTelemetry } from "../src/privacy-telemetry.js";
 import type { DebugBundleEventEnvelope } from "../src/types.js";
 
 describe("redaction", () => {
+  it("masks private server credentials in log text", () => {
+    expect(sanitizeTelemetry("source dbundle_sec_SYNTHETIC_SECRET")).toMatchObject({
+      ok: true, value: "source [REDACTED]"
+    });
+    expect(sanitizeTelemetry({ referenceKey: "2".repeat(64), text: "referenceKey=" + "2".repeat(64) })).toMatchObject({
+      ok: true, value: { referenceKey: "[REDACTED]", text: "referenceKey=[REDACTED]" }
+    });
+  });
   it("keeps custom privacy labels literal and isolated across nested documents and URLs", () => {
     for (let index = 0; index < 24; index++) {
       const field = `custom.${index}`;
@@ -245,7 +253,7 @@ describe("redaction", () => {
       timestamp: "2026-01-01T00:00:00.000Z",
       service: { name: "rn-app", environment: "production" },
       sdk_name: "@debugbundle/sdk-react-native",
-      sdk_version: "3.2.0",
+      sdk_version: "3.2.1",
       payload: {}
     };
 

@@ -54,20 +54,20 @@ describe("repository package and release gates", () => {
   });
 
   it("keeps the wrapper and required native dependency release lines aligned", () => {
-    expect(packageJson.version).toBe("3.2.0");
-    expect(podspec).toContain('s.version      = "3.2.0"');
-    expect(podspec).toContain('s.dependency "DebugBundle", "~> 3.0", ">= 3.2.0"');
-    expect(androidBuildGradle).toContain('debugBundleAndroidVersion") ?: "3.2.0"');
-    expect(expoPlugin).toContain('"@debugbundle/sdk-react-native", "3.2.0"');
+    expect(packageJson.version).toBe("3.2.1");
+    expect(podspec).toContain('s.version      = "3.2.1"');
+    expect(podspec).toContain('s.dependency "DebugBundle", "~> 3.0", ">= 3.2.1"');
+    expect(androidBuildGradle).toContain('debugBundleAndroidVersion") ?: "3.2.1"');
+    expect(expoPlugin).toContain('"@debugbundle/sdk-react-native", "3.2.1"');
   });
 
   it("requires protected major native dependencies before the next release", () => {
     const protectedLine = {
-      wrapper: "3.2.0", podspec: "3.2.0", client: "3.2.0", expoPlugin: "3.2.0",
-      swiftBridge: "3.2.0", swiftBridgeFallback: "3.2.0",
-      androidBridge: "3.2.0", androidBridgeFallback: "3.2.0", iosDependency: "~> 3.0",
-      iosMinimum: "3.2.0", iosGit: "3.2.0",
-      androidGradle: "3.2.0", androidRelease: "3.2.0", androidSmoke: "3.2.0"
+      wrapper: "3.2.1", podspec: "3.2.1", client: "3.2.1", expoPlugin: "3.2.1",
+      swiftBridge: "3.2.1", swiftBridgeFallback: "3.2.1",
+      androidBridge: "3.2.1", androidBridgeFallback: "3.2.1", iosDependency: "~> 3.0",
+      iosMinimum: "3.2.1", iosGit: "3.2.1",
+      androidGradle: "3.2.1", androidRelease: "3.2.1", androidSmoke: "3.2.1"
     };
     expect(validateNativeReleaseVersions(protectedLine)).toEqual([]);
     expect(validateNativeReleaseVersions({ ...protectedLine, iosGit: "3.1.0" }))
