@@ -21,6 +21,7 @@ export interface DebugBundleConfig {
   sessionSampleRate?: number;
   maxEventsPerSession?: number;
   maxBreadcrumbs?: number;
+  breadcrumbsOnErrorOnly?: boolean;
   captureErrors?: boolean;
   captureExceptionEvidence?: boolean;
   captureRecoveryObservations?: boolean;
@@ -63,6 +64,7 @@ export interface ResolvedDebugBundleConfig {
   sessionSampleRate: number;
   maxEventsPerSession: number;
   maxBreadcrumbs: number;
+  breadcrumbsOnErrorOnly: boolean;
   captureErrors: boolean;
   captureExceptionEvidence: boolean;
   captureRecoveryObservations: boolean;

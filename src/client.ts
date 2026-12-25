@@ -27,7 +27,7 @@ import type {
 } from "./types.js";
 
 const SDK_NAME = "@debugbundle/sdk-react-native" as const;
-const DEFAULT_SDK_VERSION = "3.2.1";
+const DEFAULT_SDK_VERSION = "3.3.0";
 const MAX_PENDING_NATIVE_CALLS = 256;
 const MAX_PENDING_LOW_PRIORITY_CALLS = 224;
 const MAX_PENDING_NATIVE_BYTES = 4 * 1024 * 1024;
@@ -243,8 +243,11 @@ export class DebugBundleReactNativeClient implements DebugBundleClient {
         this.probeBuffers.size >= this.config.maxProbeLabels && !this.probeBuffers.has(label)) return;
     try {
       const nativeModule = this.nativeModule;
-      const nativeProbeActive = nativeModule?.isProbeActive?.(label) ?? false;
-      if (options.heavy && !nativeProbeActive && !this.hasActiveJsProbeActivation()) return;
+      if (options.heavy) {
+        if (!this.hasActiveJsProbeActivation() && !(nativeModule?.isProbeActive?.(label) ?? false)) {
+          return;
+        }
+      }
       const value = typeof data === "function" ? safeInvoke(data as () => unknown) : data;
       const sanitizedData = objectWrap(sanitizeValue(value, { redactFields: this.config.redactFields, redactExactFields: this.config.redactExactFields }));
       const occurredAt = new Date().toISOString();
@@ -302,6 +305,9 @@ export class DebugBundleReactNativeClient implements DebugBundleClient {
     };
     this.breadcrumbs.push(breadcrumb);
     this.breadcrumbs = this.breadcrumbs.slice(-this.config.maxBreadcrumbs);
+    if (this.config.breadcrumbsOnErrorOnly) {
+      return;
+    }
     this.enqueue("frontend_breadcrumb", {
       breadcrumb_type: ["route_change", "click", "form_submit", "console_log", "network_request"].includes(type) ? type
         : type === "screen" ? "route_change" : type === "action" ? "click" : "console_log",
@@ -513,6 +519,7 @@ export function resolveConfig(config: DebugBundleConfig): ResolvedDebugBundleCon
     sessionSampleRate: clampRate(config.sessionSampleRate),
     maxEventsPerSession: clampInteger(config.maxEventsPerSession, 100, 1, 10000),
     maxBreadcrumbs: clampInteger(config.maxBreadcrumbs, 20, 1, 200),
+    breadcrumbsOnErrorOnly: config.breadcrumbsOnErrorOnly ?? true,
     captureErrors: config.captureErrors ?? true,
     captureExceptionEvidence: config.captureExceptionEvidence ?? true,
     captureRecoveryObservations: config.captureRecoveryObservations ?? false,

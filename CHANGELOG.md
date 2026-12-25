@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-25
+
+- Preserve `Request.headers` when intercepting `fetch` requests and avoid double-capturing `fetch`/`XMLHttpRequest` calls.
+- Guard synchronous `isProbeActive()` checks and default `breadcrumbsOnErrorOnly` to `true`.
+- Align privacy conformance across JavaScript and native bridges, and adopt Android `3.3.0` (Maven Central) and Swift `v3.3.0` (immutable Git-tag pod for bare apps and Expo).
+
 ## [3.2.1] - 2026-12-13
 
 - Redact security source secrets and reference keys in telemetry. Use Android and Swift 3.2.1, with the immutable Swift Git pod for bare apps and Expo.

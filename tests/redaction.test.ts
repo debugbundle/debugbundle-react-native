@@ -253,7 +253,7 @@ describe("redaction", () => {
       timestamp: "2026-01-01T00:00:00.000Z",
       service: { name: "rn-app", environment: "production" },
       sdk_name: "@debugbundle/sdk-react-native",
-      sdk_version: "3.2.1",
+      sdk_version: "3.3.0",
       payload: {}
     };
 
@@ -425,5 +425,93 @@ describe("redaction", () => {
       evidence_reference: "[REDACTED]",
       evidence_limits: { unknown_key: "unsupported" }
     });
+  });
+
+  it("redacts acronym keys, connection strings, provider tokens, PEM blocks, SSNs, webhooks, and mixed percent strings", () => {
+    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyXzEyMyJ9.signature_abcdef12345";
+    const ghp = `ghp_${"A".repeat(36)}`;
+    const ghPat = `github_pat_${"a".repeat(24)}`;
+    const aws = "AKIAIOSFODNN7EXAMPLE";
+    const stripe = ["sk", "live", "51AbCdEfGhIjKlMnOpQrStUv"].join("_");
+    const slack = "xoxb-1234567890-abcdefghij";
+    const openai = `sk-proj-${"x".repeat(24)}`;
+    const google = `AIza${"B".repeat(35)}`;
+    const whsec = `dbundle_whsec_${"c".repeat(32)}`;
+    const asec = `dbundle_asec_${"d".repeat(32)}`;
+
+    const input = {
+      DBPassword: "SYNTHETIC_SECRET",
+      JWTToken: "SYNTHETIC_SECRET",
+      HTTPAuthorization: "SYNTHETIC_SECRET",
+      SSLPrivateKey: "SYNTHETIC_SECRET",
+      SSNNumber: "SYNTHETIC_SECRET",
+      OTPCode: "123456",
+      _debug_probe: "SYNTHETIC_PROBE",
+      postgres: "postgres://admin:SYNTHETIC_SECRET@db.internal:5432/app?sslmode=require",
+      redis: "redis://:SYNTHETIC_SECRET@cache.internal:6379/0",
+      mongo: "mongodb+srv://root:SYNTHETIC_SECRET@cluster0.example.mongodb.net/prod",
+      mysql: "mysql://app:SYNTHETIC_SECRET@mysql.internal:3306/app",
+      amqp: "amqp://guest:SYNTHETIC_SECRET@broker.internal:5672/vhost",
+      slackHook: ["https://hooks.slack.com", "services", "T00000000", "B00000000", "XXXXXXXXXXXXXXXXXXXXXXXX"].join("/"),
+      discordHook: "https://discord.com/api/webhooks/1234567890/super_secret_token_xyz",
+      tokens: `user_password=SYNTHETIC_SECRET _debug_probe=SYNTHETIC_PROBE ${whsec} ${asec} ${aws} ${ghp} ${ghPat} ${slack} ${stripe} ${openai} ${google} ${jwt}`,
+      rsaPem: "-----BEGIN RSA PRIVATE KEY-----\nSYNTHETIC_SECRET\n-----END RSA PRIVATE KEY-----",
+      encPem: "-----BEGIN ENCRYPTED PRIVATE KEY-----\nSYNTHETIC_SECRET\n-----END ENCRYPTED PRIVATE KEY-----",
+      customerNote: "Customer 123-45-6789 valid, invalid 000-45-6789 666-45-6789 900-45-6789 123-00-6789 123-45-0000 date 2026-12-25",
+      percentMixed: "token%3Dabc 100% done api_key%3Dmysecret123",
+      percentMalformed: "token%3D%ZZbad 50% remaining",
+      percentBenign: "100% complete",
+      paddedJson: '  {"user_password": "SYNTHETIC_SECRET", "route": "/checkout"}',
+      basicShort: "Basic YTpi and Basic dXNlcjpwYXNz=="
+    };
+
+    const result = sanitizeTelemetry(input);
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        DBPassword: "[REDACTED]",
+        JWTToken: "[REDACTED]",
+        HTTPAuthorization: "[REDACTED]",
+        SSLPrivateKey: "[REDACTED]",
+        SSNNumber: "[REDACTED]",
+        OTPCode: "[REDACTED]",
+        _debug_probe: "[REDACTED]",
+        postgres: "postgres://REDACTED@db.internal:5432/app?sslmode=require",
+        redis: "redis://REDACTED@cache.internal:6379/0",
+        mongo: "mongodb+srv://REDACTED@cluster0.example.mongodb.net/prod",
+        mysql: "mysql://REDACTED@mysql.internal:3306/app",
+        amqp: "amqp://REDACTED@broker.internal:5672/vhost",
+        slackHook: "https://hooks.slack.com/services/[REDACTED]",
+        discordHook: "https://discord.com/api/webhooks/1234567890/[REDACTED]",
+        tokens: "user_password=[REDACTED] _debug_probe=[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]",
+        rsaPem: "[REDACTED]",
+        encPem: "[REDACTED]",
+        customerNote: "Customer [REDACTED] valid, invalid 000-45-6789 666-45-6789 900-45-6789 123-00-6789 123-45-0000 date 2026-12-25",
+        percentMixed: "token=[REDACTED] 100% done api_key=[REDACTED]",
+        percentMalformed: "token=[REDACTED] 50% remaining",
+        percentBenign: "100% complete",
+        paddedJson: '{"user_password":"[REDACTED]","route":"/checkout"}',
+        basicShort: "Basic [REDACTED] and Basic [REDACTED]"
+      }
+    });
+    if (result.ok) {
+      expect(sanitizeTelemetry(result.value)).toMatchObject({ ok: true, value: result.value });
+    }
+
+    // Non-identifier punctuation exact keys still scrub cleanly without failing idempotency.
+    const punctuated = sanitizeTelemetry("a+b=SYNTHETIC_SECRET aaab=keep", { exactKeys: ["a+b"] });
+    expect(punctuated).toMatchObject({ ok: true, value: "a+b=[REDACTED] aaab=keep" });
+    if (punctuated.ok) {
+      expect(sanitizeTelemetry(punctuated.value, { exactKeys: ["a+b"] })).toMatchObject({
+        ok: true,
+        value: punctuated.value
+      });
+    }
+
+    // Default redactFields do not consume custom key budget slots in sanitizeValue.
+    const manyExact = Array.from({ length: 80 }, (_, index) => `exact_${index}`);
+    expect(
+      sanitizeValue({ exact_0: "secret", ok: "yes" }, { redactExactFields: manyExact })
+    ).toEqual({ exact_0: "[REDACTED]", ok: "yes" });
   });
 });

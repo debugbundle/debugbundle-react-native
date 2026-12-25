@@ -17,7 +17,8 @@ describe("singleton facade", () => {
       projectToken: "dbp_singleton_test",
       captureErrors: true,
       captureUnhandledRejections: false,
-      captureConsole: false
+      captureConsole: false,
+      breadcrumbsOnErrorOnly: false
     });
     const restoreErrors = installDebugBundleErrorHandlers(DebugBundle);
 

@@ -655,11 +655,61 @@ describe("React Native client", () => {
     });
   });
 
+  it("does not invoke synchronous isProbeActive for lightweight probes or active JS triggers", async () => {
+    const nativeModule = installRecordingNativeModule();
+    const isProbeActiveSpy = vi.spyOn(nativeModule, "isProbeActive");
+    const client = createDebugBundleClient({ projectToken: "dbp_test", service: "rn" });
+
+    client.probe("checkout.light", { step: "summary" });
+    client.probe("checkout.light_false", { step: "summary" }, { heavy: false });
+    expect(isProbeActiveSpy).not.toHaveBeenCalled();
+    expect(nativeModule.probes).toHaveLength(2);
+
+    // Heavy probe without JS trigger queries native isProbeActive once.
+    client.probe("checkout.heavy_inactive", () => ({ expensive: true }), { heavy: true });
+    expect(isProbeActiveSpy).toHaveBeenCalledTimes(1);
+    expect(isProbeActiveSpy).toHaveBeenCalledWith("checkout.heavy_inactive");
+    expect(nativeModule.probes).toHaveLength(2);
+
+    // Heavy probe when JS trigger is already active skips the synchronous native bridge call.
+    isProbeActiveSpy.mockClear();
+    expect(await client.activateProbeTriggerToken("dbundle_probe_test")).toBe(true);
+    client.probe("checkout.heavy_js_active", () => ({ expensive: true }), { heavy: true });
+    expect(isProbeActiveSpy).not.toHaveBeenCalled();
+    expect(nativeModule.probes).toHaveLength(3);
+
+    // Throwing isProbeActive on a heavy probe is still caught safely.
+    const freshClient = createDebugBundleClient({ projectToken: "dbp_test", service: "rn" });
+    nativeModule.isProbeActive = () => {
+      throw new Error("native sync bridge error");
+    };
+    expect(() => freshClient.probe("checkout.heavy_throw", () => ({ ok: true }), { heavy: true })).not.toThrow();
+  });
+
+  it("defaults breadcrumbsOnErrorOnly to true and preserves explicit false for standalone breadcrumbs", () => {
+    expect(resolveConfig({}).breadcrumbsOnErrorOnly).toBe(true);
+    expect(resolveConfig({ breadcrumbsOnErrorOnly: false }).breadcrumbsOnErrorOnly).toBe(false);
+
+    const nativeModule = installRecordingNativeModule();
+    const defaultClient = createDebugBundleClient({ projectToken: "dbp_test" });
+    defaultClient.recordBreadcrumb("action", { name: "tap_checkout" });
+    defaultClient.recordScreen("Checkout", "Cart", "manual");
+    defaultClient.captureMessage("step", "info", { password: "secret" });
+
+    expect(nativeModule.events.filter((event) => event.event_type === "frontend_breadcrumb")).toHaveLength(0);
+
+    defaultClient.captureException(new Error("attached breadcrumbs"));
+    const exceptionEvent = nativeModule.events.find((event) => event.event_type === "frontend_exception");
+    expect(exceptionEvent?.payload.breadcrumbs).toHaveLength(3);
+    expect(JSON.stringify(exceptionEvent?.payload.breadcrumbs)).not.toContain("secret");
+  });
+
   it("captures messages, sanitizes screens, and honors screen capture disablement", () => {
     const nativeModule = installRecordingNativeModule();
     const client = createDebugBundleClient({
       projectToken: "dbp_test",
-      maxBreadcrumbs: 1
+      maxBreadcrumbs: 1,
+      breadcrumbsOnErrorOnly: false
     });
 
     client.captureMessage("step", "info", { password: "secret" });

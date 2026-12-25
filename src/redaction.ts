@@ -1,4 +1,4 @@
-import { DEFAULT_SENSITIVE_KEYS, isSensitiveKey as privacySensitiveKey } from "./privacy-keys.js";
+import { DEFAULT_LOWER_SENSITIVE_KEYS, DEFAULT_SENSITIVE_KEYS, isSensitiveKey as privacySensitiveKey } from "./privacy-keys.js";
 import { sanitizeTelemetry } from "./privacy-telemetry.js";
 import { errorField, safeErrorStack } from "./safe-error-fields.js";
 
@@ -34,8 +34,9 @@ export function sanitizeValue(value: unknown, options: SanitizeOptions = {}): un
     const normalized = normalizeOptions(options);
     const visited = new WeakSet<object>();
     const prepared = sanitize(value, normalized, 0, visited, undefined);
+    const extraFields = customAdditionalKeys(options.redactFields);
     const protectedValue = sanitizeTelemetry(prepared, {
-      additionalKeys: options.redactFields ?? [],
+      additionalKeys: extraFields,
       exactKeys: options.redactExactFields ?? []
     });
     return protectedValue.ok ? protectedValue.value : "[REDACTED]";
@@ -138,9 +139,14 @@ function sanitizeError(
   };
 }
 
+function customAdditionalKeys(fields: readonly string[] | undefined): string[] {
+  if (!fields || fields.length === 0) return [];
+  return fields.filter((field) => !DEFAULT_LOWER_SENSITIVE_KEYS.has(field));
+}
+
 function truncate(value: string, maxLength: number, fields: string[], exactFields: string[] = []): string {
   if (value.length > 16 * 1024) return "[REDACTED]";
-  const safe = sanitizeTelemetry(value, { additionalKeys: fields, exactKeys: exactFields });
+  const safe = sanitizeTelemetry(value, { additionalKeys: customAdditionalKeys(fields), exactKeys: exactFields });
   if (!safe.ok || typeof safe.value !== "string") return "[REDACTED]";
   if (safe.value.length <= maxLength) return safe.value;
   return `${safe.value.slice(0, maxLength)}...[Truncated]`;

@@ -1,9 +1,15 @@
 export const DEFAULT_SENSITIVE_KEYS = [
   "password", "secret", "token", "api_key", "apikey", "access_token", "refresh_token",
-  "private_key", "reference_key", "authorization", "bearer", "cookie", "session_id", "passwd", "ssn",
-  "credit_card", "card_number", "cvv", "cvc", "pin", "expiry", "phone", "otp",
-  "verification_code"
+  "private_key", "reference_key", "authorization", "bearer", "cookie", "session_id", "passwd",
+  "passphrase", "pwd", "credential", "credentials", "basic_auth", "jwt", "csrf", "xsrf",
+  "signing_key", "encryption_key", "master_key", "ssh_key", "pem", "keystore", "keychain",
+  "recovery_code", "backup_code", "ssn", "credit_card", "card_number", "cvv", "cvc", "pin",
+  "expiry", "phone", "telephone", "otp", "verification_code", "iban", "routing_number",
+  "account_number", "bank_account", "passport", "drivers_license", "connection_string",
+  "database_url", "dsn", "redis_url", "mongo_uri", "client_secret", "x_api_key", "_debug_probe"
 ] as const;
+
+export const DEFAULT_LOWER_SENSITIVE_KEYS: ReadonlySet<string> = new Set(DEFAULT_SENSITIVE_KEYS);
 
 function canonicalizeSensitiveKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -12,6 +18,7 @@ function canonicalizeSensitiveKey(value: string): string {
 function splitKeyIntoSegments(key: string): string[] {
   return key
     .trim()
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .toLowerCase()
     .split(/[^a-z0-9]+/)

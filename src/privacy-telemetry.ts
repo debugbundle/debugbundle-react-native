@@ -58,9 +58,10 @@ function sanitizeString(value: string, state: WorkState, allowStructured: boolea
   state.textBytes += length;
   if (state.textBytes > state.maxTotalBytes) throw new BudgetExceeded();
 
-  if (allowStructured && (value.startsWith("{") || value.startsWith("["))) {
+  const trimmed = value.trimStart();
+  if (allowStructured && (trimmed.startsWith("{") || trimmed.startsWith("["))) {
     try {
-      const parsed: unknown = JSON.parse(value);
+      const parsed: unknown = JSON.parse(trimmed);
       if (typeof parsed === "object" && parsed !== null) {
         const nested = sanitizeValue(parsed, state, 0, false);
         const encoded = JSON.stringify(nested);
@@ -75,8 +76,8 @@ function sanitizeString(value: string, state: WorkState, allowStructured: boolea
 
   const result = state.scrubText(value);
   if (result !== value) state.redactionCount += 1;
-  if ((value.startsWith("{") || value.startsWith("[")) && result === value &&
-      /(?:password|token|secret|authorization|cookie)["']?\s*[:=]/i.test(value)) {
+  if ((trimmed.startsWith("{") || trimmed.startsWith("[")) && result === value &&
+      /(?:password|token|secret|authorization|cookie|api_key|apikey)["']?\s*[:=]/i.test(trimmed)) {
     return mask(state);
   }
   return result;
