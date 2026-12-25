@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-25
+
+- Adopt Swift `v3.3.1` (immutable Git-tag pod for bare apps and Expo) with the iOS Simulator available-memory fallback fix, while retaining Android `3.3.0` on Maven Central.
+
 ## [3.3.0] - 2026-12-25
 
 - Preserve `Request.headers` when intercepting `fetch` requests and avoid double-capturing `fetch`/`XMLHttpRequest` calls.

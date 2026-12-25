@@ -54,19 +54,19 @@ describe("repository package and release gates", () => {
   });
 
   it("keeps the wrapper and required native dependency release lines aligned", () => {
-    expect(packageJson.version).toBe("3.3.0");
-    expect(podspec).toContain('s.version      = "3.3.0"');
-    expect(podspec).toContain('s.dependency "DebugBundle", "~> 3.0", ">= 3.3.0"');
+    expect(packageJson.version).toBe("3.3.1");
+    expect(podspec).toContain('s.version      = "3.3.1"');
+    expect(podspec).toContain('s.dependency "DebugBundle", "~> 3.0", ">= 3.3.1"');
     expect(androidBuildGradle).toContain('debugBundleAndroidVersion") ?: "3.3.0"');
-    expect(expoPlugin).toContain('"@debugbundle/sdk-react-native", "3.3.0"');
+    expect(expoPlugin).toContain('"@debugbundle/sdk-react-native", "3.3.1"');
   });
 
   it("requires protected major native dependencies before the next release", () => {
     const protectedLine = {
-      wrapper: "3.3.0", podspec: "3.3.0", client: "3.3.0", expoPlugin: "3.3.0",
-      swiftBridge: "3.3.0", swiftBridgeFallback: "3.3.0",
-      androidBridge: "3.3.0", androidBridgeFallback: "3.3.0", iosDependency: "~> 3.0",
-      iosMinimum: "3.3.0", iosGit: "3.3.0",
+      wrapper: "3.3.1", podspec: "3.3.1", client: "3.3.1", expoPlugin: "3.3.1",
+      swiftBridge: "3.3.1", swiftBridgeFallback: "3.3.1",
+      androidBridge: "3.3.1", androidBridgeFallback: "3.3.1", iosDependency: "~> 3.0",
+      iosMinimum: "3.3.1", iosGit: "3.3.1",
       androidGradle: "3.3.0", androidRelease: "3.3.0", androidSmoke: "3.3.0"
     };
     expect(validateNativeReleaseVersions(protectedLine)).toEqual([]);
