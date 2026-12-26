@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.3.3] - 2026-12-26
+
+- Defer iOS Simulator boot until after `xcodebuild`, bound `xcrun` timeouts, retry `simctl install` after a clean simulator reboot, and shut down simulators/connections in `finally` to eliminate `xcode-27` release hangs. Retains Swift `v3.3.1` and Android `3.3.0`.
+
 ## [3.3.2] - 2026-12-26
 
 - Reclaim iOS Simulator memory and derived data between published Swift release checks on `xcode-27` so the release workflow completes reliably. Retains Swift `v3.3.1` and Android `3.3.0`.

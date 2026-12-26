@@ -56,11 +56,12 @@ function run(command, args, options = {}) {
     cwd: options.cwd ?? repoRoot,
     env: { ...process.env, ...(options.env ?? {}) },
     encoding: "utf8",
-    stdio: options.capture ? "pipe" : "inherit"
+    stdio: options.capture ? "pipe" : "inherit",
+    ...(options.timeoutMs ? { timeout: options.timeoutMs } : {})
   });
 
-  if (result.status !== 0 && options.allowFailure !== true) {
-    const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
+  if ((result.error || result.status !== 0) && options.allowFailure !== true) {
+    const output = [result.error?.message, result.stdout, result.stderr].filter(Boolean).join("\n");
     throw new Error(`${command} ${args.join(" ")} failed${output ? `\n${output}` : ""}`);
   }
 
@@ -571,8 +572,12 @@ async function runIosSmoke() {
     ...(sourcePodsDiagnostic ? { env: { RCT_USE_RN_DEP: "0", RCT_USE_PREBUILT_RNCORE: "0" } } : {})
   });
   const { workspacePath, scheme } = resolveIosBuildIdentity();
-  const destination = runtimeDelivery
-    ? `id=${resolveIosSimulator()}`
+  // Select the simulator UDID before xcodebuild without booting it yet so the
+  // compiler gets full VM RAM/CPU and CoreSimulator installd cannot be jetsammed
+  // during long Release builds on hosted macOS runners.
+  const selectedSimulator = runtimeDelivery ? selectIosSimulator() : null;
+  const destination = selectedSimulator
+    ? `id=${selectedSimulator.udid}`
     : "generic/platform=iOS Simulator";
   const configuration = runtimeDelivery ? "Release" : "Debug";
   const derivedDataPath = resolve(smokeRoot, "ios-derived-data");
@@ -595,11 +600,12 @@ async function runIosSmoke() {
     "build"
   ]);
 
-  if (!runtimeDelivery) {
+  if (!runtimeDelivery || !selectedSimulator) {
     return;
   }
 
-  const simulatorId = destination.slice("id=".length);
+  const simulatorId = selectedSimulator.udid;
+  console.log(`[DebugBundleSmoke] xcodebuild complete; preparing simulator ${simulatorId}`);
   const appPath = resolve(
     derivedDataPath,
     "Build",
@@ -613,10 +619,12 @@ async function runIosSmoke() {
     "CFBundleIdentifier",
     "raw",
     resolve(appPath, "Info.plist")
-  ], { capture: true }).trim();
+  ], { capture: true, timeoutMs: 30_000 }).trim();
   if (!bundleIdentifier) {
     throw new Error("Unable to resolve the React Native smoke app bundle identifier");
   }
+
+  bootIosSimulator(simulatorId);
 
   const server = await startMockIngestion();
   const stdoutPath = resolve(smokeRoot, "ios-runtime-stdout.log");
@@ -624,8 +632,12 @@ async function runIosSmoke() {
   rmSync(stdoutPath, { force: true });
   rmSync(stderrPath, { force: true });
   try {
-    run("xcrun", ["simctl", "install", simulatorId, appPath]);
-    run("xcrun", ["simctl", "terminate", simulatorId, bundleIdentifier], { allowFailure: true });
+    installIosAppWithRetry(simulatorId, appPath);
+    run("xcrun", ["simctl", "terminate", simulatorId, bundleIdentifier], {
+      allowFailure: true,
+      timeoutMs: 30_000
+    });
+    console.log(`[DebugBundleSmoke] launching ${bundleIdentifier} on simulator ${simulatorId}`);
     run("xcrun", [
       "simctl",
       "launch",
@@ -633,7 +645,7 @@ async function runIosSmoke() {
       `--stderr=${stderrPath}`,
       simulatorId,
       bundleIdentifier
-    ]);
+    ], { timeoutMs: 60_000 });
     try {
       await waitForRuntimeEvents();
     } catch (error) {
@@ -649,7 +661,7 @@ async function runIosSmoke() {
         "compact",
         "--predicate",
         `process == "${scheme}"`
-      ], { allowFailure: true, capture: true });
+      ], { allowFailure: true, capture: true, timeoutMs: 60_000 });
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
         `${message}\n` +
@@ -659,7 +671,17 @@ async function runIosSmoke() {
       );
     }
   } finally {
-    run("xcrun", ["simctl", "terminate", simulatorId, bundleIdentifier], { allowFailure: true });
+    run("xcrun", ["simctl", "terminate", simulatorId, bundleIdentifier], {
+      allowFailure: true,
+      timeoutMs: 30_000
+    });
+    if (!selectedSimulator.wasBooted) {
+      run("xcrun", ["simctl", "shutdown", simulatorId], {
+        allowFailure: true,
+        timeoutMs: 30_000
+      });
+    }
+    server.closeAllConnections?.();
     await new Promise((resolveClose) => server.close(resolveClose));
   }
 }
@@ -692,9 +714,12 @@ function resolveIosBuildIdentity() {
   return { workspacePath, scheme };
 }
 
-function resolveIosSimulator() {
+function selectIosSimulator() {
   const devicesByRuntime = JSON.parse(
-    run("xcrun", ["simctl", "list", "devices", "available", "-j"], { capture: true })
+    run("xcrun", ["simctl", "list", "devices", "available", "-j"], {
+      capture: true,
+      timeoutMs: 30_000
+    })
   ).devices;
   const devices = Object.values(devicesByRuntime)
     .flat()
@@ -703,11 +728,35 @@ function resolveIosSimulator() {
   if (!simulator?.udid) {
     throw new Error("No available iPhone simulator was found");
   }
-  if (simulator.state !== "Booted") {
-    run("xcrun", ["simctl", "boot", simulator.udid]);
+  if (process.env.CI === "true" && simulator.state === "Booted") {
+    run("xcrun", ["simctl", "shutdown", simulator.udid], { allowFailure: true, timeoutMs: 30_000 });
+    return { udid: simulator.udid, wasBooted: false };
   }
-  run("xcrun", ["simctl", "bootstatus", simulator.udid, "-b"]);
-  return simulator.udid;
+  return { udid: simulator.udid, wasBooted: simulator.state === "Booted" };
+}
+
+function bootIosSimulator(simulatorId) {
+  run("xcrun", ["simctl", "boot", simulatorId], { allowFailure: true, timeoutMs: 60_000 });
+  run("xcrun", ["simctl", "bootstatus", simulatorId, "-b"], { timeoutMs: 180_000 });
+}
+
+function installIosAppWithRetry(simulatorId, appPath) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      console.log(`[DebugBundleSmoke] installing app on simulator ${simulatorId} (attempt ${attempt}/2)`);
+      run("xcrun", ["simctl", "install", simulatorId, appPath], { timeoutMs: 120_000 });
+      return;
+    } catch (error) {
+      if (attempt === 2) {
+        throw error;
+      }
+      console.warn(
+        `[DebugBundleSmoke] simctl install failed on attempt 1 (${error instanceof Error ? error.message : String(error)}); rebooting simulator and retrying`
+      );
+      run("xcrun", ["simctl", "shutdown", simulatorId], { allowFailure: true, timeoutMs: 30_000 });
+      bootIosSimulator(simulatorId);
+    }
+  }
 }
 
 async function runAndroidSmoke() {
