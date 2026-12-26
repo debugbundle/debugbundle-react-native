@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-12-26
+
+- Reclaim iOS Simulator memory and derived data between published Swift release checks on `xcode-27` so the release workflow completes reliably. Retains Swift `v3.3.1` and Android `3.3.0`.
+
 ## [3.3.1] - 2026-12-25
 
 - Adopt Swift `v3.3.1` (immutable Git-tag pod for bare apps and Expo) with the iOS Simulator available-memory fallback fix, while retaining Android `3.3.0` on Maven Central.
