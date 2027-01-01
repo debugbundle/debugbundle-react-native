@@ -120,4 +120,76 @@ describe("mobile native error evidence", () => {
     expect((fatal.nodes as Array<{ frames: unknown[] }>).reduce((sum, node) => sum + node.frames.length, 0)).toBeLessThanOrEqual(8);
     expect((fatal.nodes as unknown[]).length).toBeLessThanOrEqual(2);
   });
+  it("parses Hermes anonymous address frames, preserves materialized stacks under custom formatters, and reads DOMException safely", () => {
+    const hermesAnon = parseMobileStack("Error: boom\n    at address at index.android.bundle:42:7");
+    expect(hermesAnon).toMatchObject({
+      status: "parsed",
+      frames: [{ function: null, file: "index.android.bundle", line: 42, column: 7, classification: "unknown" }]
+    });
+
+    let formatterCalls = 0;
+    const originalFormatter = Object.getOwnPropertyDescriptor(Error, "prepareStackTrace");
+    try {
+      Object.defineProperty(Error, "prepareStackTrace", {
+        configurable: true,
+        value: () => { formatterCalls++; return "custom"; }
+      });
+      const materialized = errorWithStack("materialized", "Error: materialized\n    at checkout (/app/checkout.js:9:2)");
+      const snap = snapshotError(materialized, []);
+      expect(snap.traceAvailable).toBe(true);
+      expect(snap.stack).toContain("/app/checkout.js:9:2");
+      expect(formatterCalls).toBe(0);
+    } finally {
+      if (originalFormatter) Object.defineProperty(Error, "prepareStackTrace", originalFormatter);
+      else Reflect.deleteProperty(Error, "prepareStackTrace");
+    }
+
+    if (typeof DOMException === "function") {
+      const domError = new DOMException("request aborted", "AbortError");
+      const snap = snapshotError(domError, []);
+      expect(snap.name).toBe("AbortError");
+      expect(snap.message).toBe("request aborted");
+      expect(snap.traceAvailable).toBe(true);
+    }
+
+    const originalProtoStack = Object.getOwnPropertyDescriptor(Error.prototype, "stack");
+    let hostileCalls = 0;
+    try {
+      Object.defineProperty(Error.prototype, "stack", {
+        configurable: true,
+        get() {
+          hostileCalls++;
+          return "Error: hostile\n    at evil (/evil.js:1:1)";
+        }
+      });
+      const protoError = new Error("proto");
+      Reflect.deleteProperty(protoError, "stack");
+      const snap = snapshotError(protoError, []);
+      expect(hostileCalls).toBe(0);
+      expect(snap.traceAvailable).toBe(false);
+    } finally {
+      if (originalProtoStack) Object.defineProperty(Error.prototype, "stack", originalProtoStack);
+      else Reflect.deleteProperty(Error.prototype, "stack");
+    }
+  });
+  it("uses Error.prototype.stack only when present as the native engine getter at module load", async () => {
+    const originalProtoStack = Object.getOwnPropertyDescriptor(Error.prototype, "stack");
+    try {
+      Object.defineProperty(Error.prototype, "stack", {
+        configurable: true,
+        get() { return "Error: proto\n    at hermesFn (address at index.ios.bundle:14:2)"; }
+      });
+      vi.resetModules();
+      const fresh = await import("../src/exception-evidence.js");
+      const protoError = new Error("proto");
+      Reflect.deleteProperty(protoError, "stack");
+      const snap = fresh.snapshotError(protoError, []);
+      expect(snap.traceAvailable).toBe(true);
+      expect(snap.stack).toContain("index.ios.bundle:14:2");
+    } finally {
+      if (originalProtoStack) Object.defineProperty(Error.prototype, "stack", originalProtoStack);
+      else Reflect.deleteProperty(Error.prototype, "stack");
+      vi.resetModules();
+    }
+  });
 });

@@ -164,7 +164,11 @@ public final class DebugBundleReactNativeModule extends ReactContextBaseJavaModu
 
   @ReactMethod
   public void getStatus(Promise promise) {
-    promise.resolve(stateMap());
+    try {
+      promise.resolve(stateMap());
+    } catch (Throwable ignored) {
+      promise.resolve(degradedState("android_status_failed"));
+    }
   }
 
   @ReactMethod
@@ -202,12 +206,12 @@ public final class DebugBundleReactNativeModule extends ReactContextBaseJavaModu
     }
   }
 
-  private String currentSdkVersion = "3.3.3";
+  private String currentSdkVersion = "3.3.4";
   private String currentService = "react-native-app";
   private String currentEnvironment = "production";
 
   private DebugBundleConfig createConfig(ReadableMap config) {
-    currentSdkVersion = stringOrDefault(config, "sdkVersion", "3.3.3");
+    currentSdkVersion = stringOrDefault(config, "sdkVersion", "3.3.4");
     currentService = stringOrDefault(config, "service", "react-native-app");
     currentEnvironment = stringOrDefault(config, "environment", "production");
     return DebugBundleConfig.create(

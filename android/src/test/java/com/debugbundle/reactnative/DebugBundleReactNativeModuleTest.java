@@ -169,6 +169,16 @@ public final class DebugBundleReactNativeModuleTest {
     module.getStatus(statusPromise);
     verify(writableMap).putNull("lastEventAt");
     verify(statusPromise).resolve(writableMap);
+
+    reset(writableMap);
+    doThrow(new IllegalStateException("status failure"))
+        .when(nativeOperations)
+        .statusName();
+    Promise failedStatusPromise = mock(Promise.class);
+    module.getStatus(failedStatusPromise);
+    verify(writableMap).putString("status", "degraded");
+    verify(writableMap).putString("degradedReason", "android_status_failed");
+    verify(failedStatusPromise).resolve(writableMap);
   }
 
   @Test

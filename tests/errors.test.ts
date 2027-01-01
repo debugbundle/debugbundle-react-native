@@ -135,4 +135,23 @@ describe("React Native JS error handlers", () => {
     });
     expect(setGlobalHandler).toHaveBeenCalledOnce();
   });
+
+  it("swallows internal errors thrown inside the unhandledrejection listener", () => {
+    const listeners = new Map<string, (event: PromiseRejectionEvent) => void>();
+    Object.defineProperty(globalThis, "addEventListener", {
+      configurable: true,
+      value: (type: string, listener: (event: PromiseRejectionEvent) => void) => listeners.set(type, listener)
+    });
+    Object.defineProperty(globalThis, "removeEventListener", {
+      configurable: true,
+      value: vi.fn()
+    });
+    const client = {
+      captureException: vi.fn(() => { throw new Error("sdk failure"); })
+    } as unknown as DebugBundleClient;
+
+    const restore = installDebugBundleErrorHandlers(client);
+    expect(() => listeners.get("unhandledrejection")?.({ reason: new Error("boom") } as PromiseRejectionEvent)).not.toThrow();
+    restore();
+  });
 });

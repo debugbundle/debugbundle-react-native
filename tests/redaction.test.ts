@@ -253,7 +253,7 @@ describe("redaction", () => {
       timestamp: "2026-01-01T00:00:00.000Z",
       service: { name: "rn-app", environment: "production" },
       sdk_name: "@debugbundle/sdk-react-native",
-      sdk_version: "3.3.3",
+      sdk_version: "3.3.4",
       payload: {}
     };
 

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.3.4] - 2027-01-01
+
+- Safely read native `DOMException` name/message getters, tolerate built-in `ErrorPrepareStackTrace` and prototype `stack` getters, and parse anonymous Hermes `address at` frames cleanly.
+- Guard global `unhandledrejection` listener and Android `getStatus()` bridge method so instrumentation degrades safely without escaping into host code.
+- Adopt Swift `v3.3.3` (immutable Git-tag pod for bare apps and Expo) and Android `3.3.1` (Maven Central).
+
 ## [3.3.3] - 2026-12-26
 
 - Defer iOS Simulator boot until after `xcodebuild`, bound `xcrun` timeouts, retry `simctl install` after a clean simulator reboot, and shut down simulators/connections in `finally` to eliminate `xcode-27` release hangs. Retains Swift `v3.3.1` and Android `3.3.0`.

@@ -36,9 +36,11 @@ export function installDebugBundleErrorHandlers(
 
   if (options.captureUnhandledRejections !== false && hasAddEventListener(globalThis)) {
     const listener = (event: PromiseRejectionEvent) => {
-      client.captureException(event.reason ?? new Error("Unhandled promise rejection"), {
-        source: "unhandledrejection"
-      });
+      try {
+        client.captureException(event?.reason ?? new Error("Unhandled promise rejection"), {
+          source: "unhandledrejection"
+        });
+      } catch { /* Instrumentation cannot throw inside global unhandledrejection listener. */ }
     };
     globalThis.addEventListener("unhandledrejection", listener);
     restores.push(() => globalThis.removeEventListener("unhandledrejection", listener));
